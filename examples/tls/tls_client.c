@@ -31,14 +31,23 @@
 
 #include <wolfssl/ssl.h>
 
+#ifndef TLS_HOST
 #define TLS_HOST "www.wolfssl.com"
+#endif
+#ifndef TLS_PORT
 #define TLS_PORT 443
+#endif
+
+/* enable for testing ECC key/cert */
+#if 0
+#define USE_TLS_ECC
+#endif
 
 /*
  * Generating the Client Certificate
  *
  * Run example for ./examples/csr/csr
- * Result is: ./certs/client-rsa-cert.csr and ./certs/client-ecc-cert.csr
+ * Result is: ./certs/tpm-rsa-cert.csr and ./certs/tpm-ecc-cert.csr
  *
  * Run ./certs/certreq.sh
  * Result is: ./certs/client-rsa-cert.pem and ./certs/client-ecc-cert.pem
@@ -246,9 +255,17 @@ int TPM2_TLS_Client(void* userCtx)
 
     printf("TPM2 TLS Client Example\n");
 
+#ifdef DEBUG_WOLFSSL
+    wolfSSL_Debugging_ON();
+#endif
+    wolfSSL_Init();
+
     /* Init the TPM2 device */
     rc = wolfTPM2_Init(&dev, TPM2_IoCb, userCtx);
-    if (rc != 0) return rc;
+    if (rc != 0) {
+        wolfSSL_Cleanup();
+        return rc;
+    }
 
     /* Setup the wolf crypto device callback */
 #ifndef NO_RSA
@@ -394,7 +411,7 @@ int TPM2_TLS_Client(void* userCtx)
     #endif
 #else
     /* Client certificate (mutual auth) */
-#ifndef NO_RSA
+#if !defined(NO_RSA) && !defined(USE_TLS_ECC)
     if ((rc = wolfSSL_CTX_use_certificate_file(ctx, "./certs/client-rsa-cert.pem",
         WOLFSSL_FILETYPE_PEM)) != WOLFSSL_SUCCESS) {
         printf("Error loading RSA client cert\n");
@@ -409,7 +426,7 @@ int TPM2_TLS_Client(void* userCtx)
 #endif
 #endif /* !NO_FILESYSTEM */
 
-    /* No need to load private key, since its on TPM and  crypto dev callbacks are used */
+    /* No need to load private key, since its on TPM and crypto dev callbacks are used */
 
 #if 0
     /* Optionally choose the cipher suite */
@@ -471,12 +488,12 @@ int TPM2_TLS_Client(void* userCtx)
         }
     } while (rc == WOLFSSL_ERROR_WANT_READ);
     printf("Read (%d): %s\n", replySz, reply);
-
+    rc = 0; /* success */
 
 exit:
 
     if (rc != 0) {
-        printf("Failure 0x%x: %s\n", rc, wolfTPM2_GetRCString(rc));
+        printf("Failure %d (0x%x): %s\n", rc, rc, wolfTPM2_GetRCString(rc));
     }
 
     wolfSSL_shutdown(ssl);
@@ -495,6 +512,7 @@ exit:
 #endif
 
     wolfTPM2_Cleanup(&dev);
+    wolfSSL_Cleanup();
 
     return rc;
 }
