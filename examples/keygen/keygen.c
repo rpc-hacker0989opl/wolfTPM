@@ -33,6 +33,11 @@
 /******************************************************************************/
 /* --- BEGIN TPM Keygen Example -- */
 /******************************************************************************/
+static void usage(void)
+{
+    printf("Expected usage:\n");
+    printf("keygen [keyblob.bin] [ECC/RSA]\n");
+}
 
 int TPM2_Keygen_Example(void* userCtx, int argc, char *argv[])
 {
@@ -43,13 +48,19 @@ int TPM2_Keygen_Example(void* userCtx, int argc, char *argv[])
     TPMT_PUBLIC publicTemplate;
     TPMS_AUTH_COMMAND session[MAX_SESSION_NUM];
     TPMI_ALG_PUBLIC alg = TPM_ALG_RSA; /* TPM_ALG_ECC */
-
 #if !defined(WOLFTPM2_NO_WOLFCRYPT) && !defined(NO_FILESYSTEM)
     XFILE f;
-    const char* outputFile = "keyblob.bin";
     size_t fileSz = 0;
+#endif
+    const char* outputFile = "keyblob.bin";
 
     if (argc >= 2) {
+        if (XSTRNCMP(argv[1], "-?", 2) == 0 ||
+            XSTRNCMP(argv[1], "-h", 2) == 0 ||
+            XSTRNCMP(argv[1], "--help", 6) == 0) {
+            usage();
+            return 0;
+        }
         outputFile = argv[1];
         if (argc >= 3) {
             /* ECC vs RSA */
@@ -58,22 +69,20 @@ int TPM2_Keygen_Example(void* userCtx, int argc, char *argv[])
             }
         }
     }
-#else
-    (void)argc;
-    (void)argv;
-#endif
+
     XMEMSET(session, 0, sizeof(session));
     XMEMSET(&storage, 0, sizeof(storage));
     XMEMSET(&newKey, 0, sizeof(newKey));
 
     printf("TPM2.0 Key generation example\n");
+    printf("\tKey Blob: %s\n", outputFile);
+    printf("\tAlgorithm: %s\n", TPM2_GetAlgName(alg));
+
     rc = wolfTPM2_Init(&dev, TPM2_IoCb, userCtx);
     if (rc != TPM_RC_SUCCESS) {
         printf("\nwolfTPM2_Init failed\n");
         goto exit;
     }
-    printf("wolfTPM2_Init: success\n\n");
-
 
     /* Define the default session auth that has NULL password */
     session[0].sessionHandle = TPM_RS_PW;
