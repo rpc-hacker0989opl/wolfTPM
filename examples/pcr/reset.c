@@ -25,7 +25,7 @@
 
 #ifndef WOLFTPM2_NO_WRAPPER
 
-#include <examples/pcr/reset.h>
+#include <examples/pcr/pcr.h>
 #include <examples/tpm_io.h>
 #include <examples/tpm_test.h>
 
